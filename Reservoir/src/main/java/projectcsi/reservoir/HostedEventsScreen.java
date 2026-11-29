@@ -32,8 +32,6 @@ public class HostedEventsScreen {
         Label title = new Label("ALL HOSTED EVENTS");
         title.setStyle("-fx-font-size: 30px; -fx-font-weight: bold;");
         Label subtitle = new Label("Browse events hosted on Reservoir.");
-        Label notice = new Label("Demo reservations only. No payment is collected.");
-        notice.setWrapText(true);
         VBox list = new VBox(15);
         list.setAlignment(Pos.CENTER);
         Button back = new Button("Back to Events");
@@ -59,7 +57,7 @@ public class HostedEventsScreen {
                 ex.printStackTrace();
             }
         }
-        VBox layout = new VBox(15, title, subtitle, notice, list, back);
+        VBox layout = new VBox(15, title, subtitle, list, back);
         layout.setAlignment(Pos.CENTER);
         layout.setPadding(new Insets(30));
         ScrollPane scroll = new ScrollPane(layout);
@@ -97,13 +95,14 @@ public class HostedEventsScreen {
                         .multiply(java.math.BigDecimal.valueOf(tickets));
                 Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
                 confirm.setHeaderText("Register for " + event.getEventName() + "?");
-                confirm.setContentText("Tickets: " + tickets + "\nListed total: $" + total
-                        + "\nDemo only; no payment will be collected.");
-                if (confirm.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) return;
+                confirm.setContentText("Tickets: " + tickets + "\nListed total: $" + total);
+                if (confirm.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK)
+                    return;
                 boolean saved = ReservationDAO.registerForHostedEvent(
                         account.getAccountId(), event.getEventId(), tickets);
                 if (!saved) {
-                    message.setText("Registration could not be saved. Availability may have changed or you may already be registered.");
+                    message.setText(
+                            "Registration could not be saved. Availability may have changed or you may already be registered.");
                     return;
                 }
                 Alert success = new Alert(Alert.AlertType.INFORMATION);
@@ -134,4 +133,3 @@ public class HostedEventsScreen {
         return card;
     }
 }
-

@@ -372,6 +372,7 @@ public class App extends Application {
                                         events,
                                         this::showDashboard);
 
+                        screen.setAccount(currentAccount);
                         screen.show();
                 });
 
@@ -395,6 +396,7 @@ public class App extends Application {
                                         events,
                                         this::showDashboard);
 
+                        screen.setAccount(currentAccount);
                         screen.show();
                 });
 
@@ -639,184 +641,6 @@ public class App extends Application {
 
         // =====================================================
         // EVENTS
-        eventsButton.setOnAction(
-                action ->
-                        showEventsScreen()
-        );
-
-        // CREATE EVENT
-        createEventButton.setOnAction(action -> {
-
-            CreateEventScreen screen =
-                    new CreateEventScreen(
-                            stage,
-                            events,
-                            this::showDashboard
-                    );
-
-            screen.setAccount(currentAccount);
-            screen.show();
-        });
-
-        // MY RESERVATIONS
-        reservationsButton.setOnAction(action -> {
-
-            MyReservationsScreen screen =
-                    new MyReservationsScreen(
-                            stage,
-                            reservations,
-                            this::showDashboard
-                    );
-
-            screen.setAccount(currentAccount);
-            screen.show();
-        });
-
-        // MY EVENTS
-        myEventsButton.setOnAction(action -> {
-
-            MyEventsScreen screen =
-                    new MyEventsScreen(
-                            stage,
-                            events,
-                            this::showDashboard
-                    );
-
-            screen.setAccount(currentAccount);
-            screen.show();
-        });
-
-        // MY FAVORITES
-        favoritesButton.setOnAction(action -> {
-
-            MyFavoritesScreen screen =
-                    new MyFavoritesScreen(
-                            stage,
-                            favorites,
-                            this::showDashboard
-                    );
-
-            screen.show();
-        });
-
-        // LOGOUT
-        logoutButton.setOnAction(action -> {
-            currentAccount = null;
-            // Clear temporary account data until database storage is integrated.
-            reservations.clear();
-            favorites.clear();
-            events.clear();
-            showWelcomeScreen();
-        });
-
-
-       //ACCOUNT BUTTON
-
-        //Load AccountImage.png from the mediaContent folder
-        Image accountImage = new Image(
-        new java.io.File("mediaContent/AccountImage.png").toURI().toString(),
-                40,
-                40,
-                true,
-                true
-        );
-        //Display the image
-        ImageView accountImageView = new ImageView(accountImage);
-        accountImageView.setFitWidth(40);
-        accountImageView.setFitHeight(40);
-        accountImageView.setPreserveRatio(false);
-
-        //Make the content the correct size for the border
-        Circle clip = new Circle(20, 20, 20);
-        accountImageView.setClip(clip);
-
-        //Create the button
-        Button accountButton = new Button();
-        accountButton.setGraphic(accountImageView);
-        accountButton.setPrefSize(44, 44);
-        accountButton.setMinSize(44, 44);
-        accountButton.setMaxSize(44, 44);
-
-
-        //Add new style to the button
-        accountButton.setStyle(
-        "-fx-background-color: transparent;" +
-        "-fx-padding: 2;" +
-        "-fx-cursor: hand;" +
-        "-fx-border-color: black;" +
-        "-fx-border-width: 1;" +
-        "-fx-border-radius: 22;" +
-        "-fx-background-radius: 22;"
-        );
-
-        //Navigate to the account page when clicked
-        accountButton.setOnAction(event -> {showAccountPage();});
-        //======================Main Menu===============================
-        //Create buttons list
-        VBox sublayout =
-                new VBox(
-                        12,
-                        eventsButton,
-                        createEventButton,
-                        reservationsButton,
-                        myEventsButton,
-                        favoritesButton,
-                        logoutButton
-                        
-                );        
-
-        //Add the calender formating
-        VBox calenderlayout = new VBox(
-                12,
-                calendarBox
-        );
-
-
-        //Layout for the buttons and calendar (The Content)
-        HBox contentLayout = new HBox(
-                50,
-                sublayout,
-                calenderlayout
-        );
-        contentLayout.setAlignment(Pos.CENTER);
-        HBox headerLayout = new HBox(
-                50,
-                accountButton,
-                title
-                
-        );
-        headerLayout.setAlignment(Pos.CENTER);
-        // Combine the sublayout and calendar layout into a single HBox (Aligning Left and Right) also adds in the "Title" and "Welcome" labels to the top of the screen
-        VBox layout = new VBox(
-                50,
-                headerLayout,
-                welcome,
-                contentLayout
-        );
-        layout.setAlignment(Pos.CENTER);
-
-        layout.setPadding(
-                new Insets(30)
-        );
-
-//================================================================
-
-
-        //create scene
-        stage.setScene(
-                new Scene(
-                        layout,
-                        900,
-                        650
-                )
-        );
-    }
-    // =====================================================
-    // ACCOUNT PAGE
-    // =====================================================
-        private void showAccountPage() {
-                Label title =
-                        new Label("ACCOUNT");
         // =====================================================
 
         private void showEventsScreen() {
@@ -841,9 +665,13 @@ public class App extends Application {
                 Button community = new Button("Community Events");
                 community.getStyleClass().add("event-button");
 
+                Button hostedEvents = new Button("All Hosted Events");
+                hostedEvents.getStyleClass().add("event-button");
+
                 Button back = new Button("Back to Dashboard");
                 back.getStyleClass().add("event-button");
 
+                // Event category navigation.
                 restaurants.setOnAction(action -> showCategoryEvents("Restaurants"));
 
                 concerts.setOnAction(action -> showCategoryEvents("Concerts"));
@@ -854,9 +682,19 @@ public class App extends Application {
 
                 community.setOnAction(action -> showCategoryEvents("Community Events"));
 
+                // Show events hosted by the current account.
+                hostedEvents.setOnAction(action -> {
+                        HostedEventsScreen screen = new HostedEventsScreen(
+                                        stage,
+                                        currentAccount,
+                                        this::showEventsScreen);
+                        screen.show();
+                });
+
                 back.setOnAction(action -> showDashboard());
 
                 VBox layout = new VBox(
+                                15,
                                 title,
                                 subtitle,
                                 restaurants,
@@ -864,103 +702,14 @@ public class App extends Application {
                                 sports,
                                 movies,
                                 community,
+                                hostedEvents,
                                 back);
+
                 layout.getStyleClass().add("events-layout");
 
                 stage.setScene(new Scene(layout, 900, 650));
         }
 
-        restaurants.setPrefSize(
-                300,
-                45
-        );
-
-        concerts.setPrefSize(
-                300,
-                45
-        );
-
-        sports.setPrefSize(
-                300,
-                45
-        );
-
-        movies.setPrefSize(
-                300,
-                45
-        );
-
-        community.setPrefSize(
-                300,
-                45
-        );
-
-        back.setPrefSize(
-                300,
-                40
-        );
-
-        restaurants.setOnAction(
-                action ->
-                        showCategoryEvents(
-                                "Restaurants"
-                        )
-        );
-
-        concerts.setOnAction(
-                action ->
-                        showCategoryEvents(
-                                "Concerts"
-                        )
-        );
-
-        sports.setOnAction(
-                action ->
-                        showCategoryEvents(
-                                "Sports"
-                        )
-        );
-
-        movies.setOnAction(
-                action ->
-                        showCategoryEvents(
-                                "Movies"
-                        )
-        );
-
-        Button hostedEvents = new Button("All Hosted Events");
-        hostedEvents.setPrefSize(300, 45);
-        hostedEvents.setOnAction(action -> {
-            HostedEventsScreen screen = new HostedEventsScreen(
-                    stage, currentAccount, this::showEventsScreen);
-            screen.show();
-        });
-
-        community.setOnAction(
-                action ->
-                        showCategoryEvents(
-                                "Community Events"
-                        )
-        );
-
-        back.setOnAction(
-                action ->
-                        showDashboard()
-        );
-
-        VBox layout =
-                new VBox(
-                        15,
-                        title,
-                        subtitle,
-                        restaurants,
-                        concerts,
-                        sports,
-                        movies,
-                        community,
-                        hostedEvents,
-                        back
-                );
         // =====================================================
         // CATEGORY EVENTS
         // =====================================================
@@ -983,9 +732,7 @@ public class App extends Application {
         // MAIN
         // =====================================================
 
-        public static void main(
-                        String[] args) {
-                launch();
+        public static void main(String[] args) {
+                launch(args);
         }
 }
-
