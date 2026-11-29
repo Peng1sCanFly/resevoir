@@ -4,6 +4,7 @@ package projectcsi.reservoir;
 public class Reservation {
 
     private int reservationId;
+    private Integer eventId;
     private String eventName;
     private String location;
     private String date;
@@ -41,7 +42,7 @@ public class Reservation {
                 "", numberOfTickets, pricePerTicket, section);
     }
 
-    // Constructor for reservations stored in MySQL.
+    // Existing constructor for stored reservations.
     public Reservation(
             int reservationId,
             String eventName,
@@ -53,7 +54,26 @@ public class Reservation {
             double pricePerTicket,
             String section) {
 
+        this(reservationId, null, eventName,
+                location, date, time, endTime,
+                numberOfTickets, pricePerTicket, section);
+    }
+
+    // New constructor supporting hosted event IDs.
+    public Reservation(
+            int reservationId,
+            Integer eventId,
+            String eventName,
+            String location,
+            String date,
+            String time,
+            String endTime,
+            int numberOfTickets,
+            double pricePerTicket,
+            String section) {
+
         this.reservationId = reservationId;
+        this.eventId = eventId;
         this.eventName = eventName;
         this.location = location;
         this.date = date;
@@ -67,6 +87,18 @@ public class Reservation {
 
     public int getReservationId() {
         return reservationId;
+    }
+
+    public Integer getEventId() {
+        return eventId;
+    }
+
+    public void setEventId(Integer eventId) {
+        this.eventId = eventId;
+    }
+
+    public boolean isHostedEvent() {
+        return eventId != null && eventId > 0;
     }
 
     public String getEventName() {

@@ -620,6 +620,7 @@ calendarBox.setAlignment(Pos.CENTER);
                             this::showDashboard
                     );
 
+            screen.setAccount(currentAccount);
             screen.show();
         });
 
@@ -647,6 +648,7 @@ calendarBox.setAlignment(Pos.CENTER);
                             this::showDashboard
                     );
 
+            screen.setAccount(currentAccount);
             screen.show();
         });
 
@@ -935,6 +937,14 @@ calendarBox.setAlignment(Pos.CENTER);
                         )
         );
 
+        Button hostedEvents = new Button("All Hosted Events");
+        hostedEvents.setPrefSize(300, 45);
+        hostedEvents.setOnAction(action -> {
+            HostedEventsScreen screen = new HostedEventsScreen(
+                    stage, currentAccount, this::showEventsScreen);
+            screen.show();
+        });
+
         community.setOnAction(
                 action ->
                         showCategoryEvents(
@@ -957,6 +967,7 @@ calendarBox.setAlignment(Pos.CENTER);
                         sports,
                         movies,
                         community,
+                        hostedEvents,
                         back
                 );
 
@@ -1009,3 +1020,4 @@ calendarBox.setAlignment(Pos.CENTER);
         launch();
     }
 }
+

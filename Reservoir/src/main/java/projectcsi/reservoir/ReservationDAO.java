@@ -30,6 +30,15 @@ public class ReservationDAO {
                     "Invalid account.");
         }
 
+        // Hosted events use their own database registration method.
+        if (reservation.isHostedEvent()) {
+            return registerForHostedEvent(
+                    accountId,
+                    reservation.getEventId(),
+                    reservation.getNumberOfTickets()
+            );
+        }
+
         if (eventDate == null
                 || startTime == null
                 || endTime == null
@@ -57,8 +66,7 @@ public class ReservationDAO {
                     "Invalid reservation time range.");
         }
 
-        // Check account existence and overlapping reservations
-        // while inserting in one atomic SQLite statement.
+        // Preserve existing reservation functionality.
         String sql = "INSERT INTO reservations "
                 + "(account_id, event_name, location, "
                 + "event_date, event_time, end_time, "
@@ -113,17 +121,74 @@ public class ReservationDAO {
                             ? ""
                             : reservation.getSection());
 
-            // Verify that the account exists.
             stmt.setInt(11, accountId);
-
-            // Check for overlapping reservations.
             stmt.setInt(12, accountId);
             stmt.setString(13, date);
             stmt.setString(14, end);
             stmt.setString(15, start);
 
-            // Returns false if a reservation conflicts
-            // or the account does not exist.
+            return stmt.executeUpdate() == 1;
+        }
+    }
+
+    // Register a user for an event hosted on Reservoir.
+    public static boolean registerForHostedEvent(
+            int accountId,
+            int eventId,
+            int numberOfTickets) throws SQLException {
+
+        if (accountId <= 0
+                || eventId <= 0
+                || numberOfTickets <= 0) {
+
+            throw new IllegalArgumentException(
+                    "Invalid event registration information.");
+        }
+
+        // Validate capacity and duplicate registrations
+        // within a single atomic SQLite statement.
+        String sql =
+                "INSERT INTO reservations ("
+                + "account_id, event_id, event_name, "
+                + "location, event_date, event_time, "
+                + "end_time, number_of_tickets, "
+                + "price_per_ticket, total_cost, section"
+                + ") "
+                + "SELECT ?, e.event_id, e.event_name, "
+                + "e.location, e.event_date, e.event_time, "
+                + "e.end_time, ?, "
+                + "ROUND(e.price_per_ticket, 2), "
+                + "ROUND(ROUND(e.price_per_ticket, 2) * ?, 2), "
+                + "'General Admission' "
+                + "FROM events e "
+                + "WHERE e.event_id = ? "
+                + "AND EXISTS ("
+                + "SELECT 1 FROM accounts "
+                + "WHERE account_id = ?) "
+                + "AND NOT EXISTS ("
+                + "SELECT 1 FROM reservations "
+                + "WHERE account_id = ? AND event_id = e.event_id"
+                + ") "
+                + "AND e.capacity - COALESCE(("
+                + "SELECT SUM(r.number_of_tickets) "
+                + "FROM reservations r "
+                + "WHERE r.event_id = e.event_id"
+                + "), 0) >= ? "
+                + "ON CONFLICT DO NOTHING";
+
+        try (Connection conn =
+                     DatabaseConnection.getConnection();
+             PreparedStatement stmt =
+                     conn.prepareStatement(sql)) {
+
+            stmt.setInt(1, accountId);
+            stmt.setInt(2, numberOfTickets);
+            stmt.setInt(3, numberOfTickets);
+            stmt.setInt(4, eventId);
+            stmt.setInt(5, accountId);
+            stmt.setInt(6, accountId);
+            stmt.setInt(7, numberOfTickets);
+
             return stmt.executeUpdate() == 1;
         }
     }
@@ -150,9 +215,16 @@ public class ReservationDAO {
 
                 while (rs.next()) {
 
+                    int storedEventId = rs.getInt("event_id");
+
+                    Integer eventId = rs.wasNull()
+                            ? null
+                            : storedEventId;
+
                     Reservation reservation =
                             new Reservation(
                                     rs.getInt("reservation_id"),
+                                    eventId,
                                     rs.getString("event_name"),
                                     rs.getString("location"),
                                     rs.getString("event_date"),

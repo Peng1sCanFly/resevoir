@@ -1,6 +1,8 @@
 package projectcsi.reservoir;
 
 import java.util.ArrayList;
+import java.sql.SQLException;
+import java.util.Locale;
 import java.util.Comparator;
 
 import javafx.geometry.Insets;
@@ -19,6 +21,8 @@ public class MyEventsScreen {
     private Stage stage;
     private ArrayList<Event> events;
     private Runnable backToDashboard;
+    private Account currentAccount;
+    private final EventDAO eventDAO = new EventDAO();
 
     public MyEventsScreen(
             Stage stage,
@@ -26,11 +30,29 @@ public class MyEventsScreen {
             Runnable backToDashboard) {
 
         this.stage = stage;
-        this.events = events;
+        this.events = new ArrayList<>();
         this.backToDashboard = backToDashboard;
     }
 
+    public void setAccount(Account account) {
+        this.currentAccount = account;
+    }
+
     public void show() {
+        events.clear();
+        String loadError = null;
+        if (currentAccount == null) {
+            loadError = "Please log in to view your hosted events.";
+        } else {
+            try {
+                events.addAll(eventDAO.getHostedEvents(currentAccount.getAccountId()));
+            } catch (SQLException e) {
+                loadError = "Unable to load your hosted events. Please try again.";
+                e.printStackTrace();
+            }
+        }
+        final String errorMessage = loadError;
+
 
         // =====================================================
         // TITLE
@@ -106,12 +128,16 @@ public class MyEventsScreen {
         Runnable refreshEvents = () -> {
 
             eventList.getChildren().clear();
+            if (errorMessage != null) {
+                eventList.getChildren().add(new Label(errorMessage));
+                return;
+            }
 
             String searchText =
                     searchField
                             .getText()
                             .trim()
-                            .toLowerCase();
+                            .toLowerCase(Locale.ROOT);
 
             // Make a copy so we do not change
             // the original ArrayList order
@@ -183,13 +209,13 @@ public class MyEventsScreen {
                 boolean matchesSearch =
                         searchText.isEmpty()
                         || eventName
-                                .toLowerCase()
+                                .toLowerCase(Locale.ROOT)
                                 .contains(searchText)
-                        || description
-                                .toLowerCase()
-                                .contains(searchText)
+                        || (description != null && description
+                                .toLowerCase(Locale.ROOT)
+                                .contains(searchText))
                         || location
-                                .toLowerCase()
+                                .toLowerCase(Locale.ROOT)
                                 .contains(searchText);
 
                 if (!matchesSearch) {
@@ -219,7 +245,7 @@ public class MyEventsScreen {
                 Label descriptionLabel =
                         new Label(
                                 "Description: "
-                                + event.getDescription()
+                                + (description == null ? "" : description)
                         );
 
                 descriptionLabel.setWrapText(
@@ -262,7 +288,7 @@ public class MyEventsScreen {
 
                 Label peopleLabel =
                         new Label(
-                                "People: "
+                                "Capacity: "
                                 + event.getCapacity()
                         );
 
@@ -291,6 +317,8 @@ public class MyEventsScreen {
                                 dateLabel,
                                 timeLabel,
                                 peopleLabel,
+                                new Label("Tickets reserved: " + event.getTicketsReserved()),
+                                new Label("Remaining capacity: " + event.getRemainingCapacity()),
                                 costLabel
                         );
 
