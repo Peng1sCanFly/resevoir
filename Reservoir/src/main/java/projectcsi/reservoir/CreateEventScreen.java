@@ -2,7 +2,8 @@
 package projectcsi.reservoir;
 
 import java.util.ArrayList;
-
+import java.sql.*;
+import javafx.scene.control.Alert;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
@@ -31,7 +32,89 @@ public class CreateEventScreen {
         this.backToDashboard = backToDashboard;
     }
 
-    public void show() {
+    private Account account;
+
+// Receives the currently logged-in account
+public void setAccount(Account account) {
+    this.account = account;
+}
+
+// Check whether this account has saved card information
+private boolean canHostEvent() {
+
+    if (account == null || account.getAccountId() <= 0) {
+        showHostWarning(
+            "Please log in before creating an event."
+        );
+        return false;
+    }
+
+    String url = System.getenv("RESERVOIR_DB_URL");
+    String user = System.getenv("RESERVOIR_DB_USER");
+    String password = System.getenv("RESERVOIR_DB_PASSWORD");
+
+    if (url == null || url.isBlank()) {
+        showHostWarning(
+            "Database connection is not configured."
+        );
+        return false;
+    }
+
+    String sql =
+        "SELECT 1 FROM customers "
+        + "WHERE customer_id = ? "
+        + "AND card_number IS NOT NULL "
+        + "AND TRIM(card_number) <> '' "
+        + "LIMIT 1";
+
+    try (
+        Connection connection =
+            DriverManager.getConnection(url, user, password);
+
+        PreparedStatement statement =
+            connection.prepareStatement(sql)
+    ) {
+
+        statement.setInt(1, account.getAccountId());
+
+        try (ResultSet result = statement.executeQuery()) {
+
+            if (result.next()) {
+                return true;
+            }
+        }
+
+        showHostWarning(
+            "You must add a saved payment method "
+            + "in Account before creating an event."
+        );
+        return false;
+
+    } catch (SQLException ex) {
+        ex.printStackTrace();
+
+        showHostWarning(
+            "Unable to verify your payment method. "
+            + "Event creation has been blocked."
+        );
+        return false;
+    }
+}
+
+private void showHostWarning(String message) {
+    Alert alert = new Alert(Alert.AlertType.WARNING);
+    alert.setTitle("Reservoir");
+    alert.setHeaderText("Event Hosting Requirement");
+    alert.setContentText(message);
+    alert.showAndWait();
+}
+
+    public void show() 
+    
+    if (!canHostEvent()) {
+    backToDashboard.run();
+    return;
+}
 
         Label titleLabel =
                 new Label("CREATE EVENT");
@@ -311,6 +394,10 @@ public class CreateEventScreen {
                                 price
                         );
 
+                if (!canHostEvent()) {
+                    return;
+                }
+                
                 events.add(newEvent);
 
                 messageLabel.setText(
