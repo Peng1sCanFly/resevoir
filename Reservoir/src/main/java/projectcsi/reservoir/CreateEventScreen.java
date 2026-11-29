@@ -2,6 +2,8 @@
 package projectcsi.reservoir;
 
 import java.util.ArrayList;
+import java.sql.SQLException;
+
 import java.sql.*;
 import javafx.scene.control.Alert;
 import javafx.geometry.Insets;
@@ -21,6 +23,9 @@ public class CreateEventScreen {
     private Stage stage;
     private ArrayList<Event> events;
     private Runnable backToDashboard;
+    private Account currentAccount;
+
+    private final EventDAO eventDAO = new EventDAO();
 
     public CreateEventScreen(
             Stage stage,
@@ -32,6 +37,12 @@ public class CreateEventScreen {
         this.backToDashboard = backToDashboard;
     }
 
+    // Receive the currently logged-in account.
+    public void setAccount(Account account) {
+        this.currentAccount = account;
+    }
+
+    public void show() {
     private Account account;
 
 // Receives the currently logged-in account
@@ -116,38 +127,29 @@ private void showHostWarning(String message) {
     return;
 }
 
-        Label titleLabel =
-                new Label("CREATE EVENT");
+        Label titleLabel = new Label("CREATE EVENT");
 
         titleLabel.setStyle(
                 "-fx-font-size: 30px;"
                 + "-fx-font-weight: bold;"
         );
 
-        Label subtitleLabel =
-                new Label(
-                        "Enter the information for your event."
-                );
-
-        // EVENT NAME
-        Label eventNameLabel =
-                new Label("Event Name");
-
-        TextField eventNameField =
-                new TextField();
-
-        eventNameField.setPromptText(
-                "Enter event name"
+        Label subtitleLabel = new Label(
+                "Enter the information for your event."
         );
 
+        // EVENT NAME
+        Label eventNameLabel = new Label("Event Name");
+
+        TextField eventNameField = new TextField();
+
+        eventNameField.setPromptText("Enter event name");
         eventNameField.setMaxWidth(350);
 
         // DESCRIPTION
-        Label descriptionLabel =
-                new Label("Description");
+        Label descriptionLabel = new Label("Description");
 
-        TextArea descriptionArea =
-                new TextArea();
+        TextArea descriptionArea = new TextArea();
 
         descriptionArea.setPromptText(
                 "Enter event description"
@@ -158,11 +160,9 @@ private void showHostWarning(String message) {
         descriptionArea.setWrapText(true);
 
         // LOCATION
-        Label locationLabel =
-                new Label("Location");
+        Label locationLabel = new Label("Location");
 
-        TextField locationField =
-                new TextField();
+        TextField locationField = new TextField();
 
         locationField.setPromptText(
                 "Enter or search for an address"
@@ -178,73 +178,52 @@ private void showHostWarning(String message) {
         Button selectLocationButton =
                 new Button("Select Location");
 
-        selectLocationButton.setPrefSize(
-                150,
-                35
-        );
+        selectLocationButton.setPrefSize(150, 35);
 
-        // Open the existing LocationPicker map.
         selectLocationButton.setOnAction(action -> {
 
             LocationPicker locationPicker =
                     new LocationPicker(
                             stage,
                             selectedAddress -> {
-
-                                // Fill the location field with
-                                // the address returned by the map.
                                 locationField.setText(
                                         selectedAddress
                                 );
-
                             }
                     );
 
             locationPicker.show();
         });
 
-        // Put the location field and map button together.
-        HBox locationRow =
-                new HBox(
-                        10,
-                        locationField,
-                        selectLocationButton
-                );
+        HBox locationRow = new HBox(
+                10,
+                locationField,
+                selectLocationButton
+        );
 
         locationRow.setAlignment(Pos.CENTER);
 
         // DATE
-        Label dateLabel =
-                new Label("Date");
+        Label dateLabel = new Label("Date");
 
-        DatePicker datePicker =
-                new DatePicker();
+        DatePicker datePicker = new DatePicker();
 
-        datePicker.setPromptText(
-                "Choose a date"
-        );
-
+        datePicker.setPromptText("Choose a date");
         datePicker.setPrefWidth(350);
 
         // TIME
-        Label timeLabel =
-                new Label("Time");
+        Label timeLabel = new Label("Time");
 
-        TextField timeField =
-                new TextField();
+        TextField timeField = new TextField();
 
-        timeField.setPromptText(
-                "Example: 7:00 PM"
-        );
-
+        timeField.setPromptText("Example: 7:00 PM");
         timeField.setMaxWidth(350);
 
-        // HOW MANY PEOPLE
+        // CAPACITY
         Label capacityLabel =
                 new Label("How Many People");
 
-        TextField capacityField =
-                new TextField();
+        TextField capacityField = new TextField();
 
         capacityField.setPromptText(
                 "Enter number of people"
@@ -253,42 +232,40 @@ private void showHostWarning(String message) {
         capacityField.setMaxWidth(350);
 
         // COST
-        Label priceLabel =
-                new Label("Cost");
+        Label priceLabel = new Label("Cost");
 
-        TextField priceField =
-                new TextField();
+        TextField priceField = new TextField();
 
-        priceField.setPromptText(
-                "Example: 25.00"
-        );
-
+        priceField.setPromptText("Example: 25.00");
         priceField.setMaxWidth(350);
 
         // MESSAGE
-        Label messageLabel =
-                new Label();
+        Label messageLabel = new Label();
+        messageLabel.setWrapText(true);
 
         // CREATE BUTTON
-        Button createButton =
-                new Button("Create Event");
+        Button createButton = new Button("Create Event");
 
-        createButton.setPrefSize(
-                250,
-                40
-        );
+        createButton.setPrefSize(250, 40);
 
         // BACK BUTTON
         Button backButton =
                 new Button("Back to Dashboard");
 
-        backButton.setPrefSize(
-                250,
-                40
-        );
+        backButton.setPrefSize(250, 40);
 
         // CREATE EVENT
         createButton.setOnAction(action -> {
+
+            // Verify that a user is logged in.
+            if (currentAccount == null) {
+
+                messageLabel.setText(
+                        "Please log in before creating an event."
+                );
+
+                return;
+            }
 
             String eventName =
                     eventNameField.getText().trim();
@@ -326,14 +303,10 @@ private void showHostWarning(String message) {
             try {
 
                 int capacity =
-                        Integer.parseInt(
-                                capacityText
-                        );
+                        Integer.parseInt(capacityText);
 
                 double price =
-                        Double.parseDouble(
-                                priceText
-                        );
+                        Double.parseDouble(priceText);
 
                 if (capacity <= 0) {
 
@@ -344,22 +317,19 @@ private void showHostWarning(String message) {
                     return;
                 }
 
-                if (price < 0) {
+                if (!Double.isFinite(price) || price < 0) {
 
                     messageLabel.setText(
-                            "Cost cannot be negative."
+                            "Please enter a valid non-negative cost."
                     );
 
                     return;
                 }
 
                 String date =
-                        datePicker
-                                .getValue()
-                                .toString();
+                        datePicker.getValue().toString();
 
-                // Get coordinates if the user selected
-                // an address from Photon autocomplete.
+                // Preserve existing location functionality.
                 PhotonAddressAutocomplete.AddressSuggestion
                         selectedSuggestion =
                         autocomplete.getSelectedSuggestion();
@@ -381,6 +351,15 @@ private void showHostWarning(String message) {
                     );
                 }
 
+                Event newEvent = new Event(
+                        eventName,
+                        description,
+                        location,
+                        date,
+                        time,
+                        capacity,
+                        price
+                );
                 // Create the event using the existing
                 // seven-argument Event constructor.
                 Event newEvent =
@@ -400,11 +379,44 @@ private void showHostWarning(String message) {
                 
                 events.add(newEvent);
 
-                messageLabel.setText(
-                        "Event created successfully!"
+                // Save the event permanently to SQLite.
+                boolean created = eventDAO.createEvent(
+                        currentAccount.getAccountId(),
+                        newEvent
                 );
 
-                // Clear all fields.
+                if (!created) {
+
+                    messageLabel.setText(
+                            "Unable to create event."
+                    );
+
+                    return;
+                }
+
+                // Refresh the existing application event list.
+                try {
+                    ArrayList<Event> refreshedEvents =
+                            new ArrayList<>(eventDAO.getAllEvents());
+
+                    events.clear();
+                    events.addAll(refreshedEvents);
+
+                    messageLabel.setText(
+                            "Event created and saved successfully!"
+                    );
+
+                } catch (SQLException refreshError) {
+
+                    messageLabel.setText(
+                            "Event saved, but the event list "
+                            + "could not be refreshed."
+                    );
+
+                    refreshError.printStackTrace();
+                }
+
+                // Clear all fields after successful saving.
                 eventNameField.clear();
                 descriptionArea.clear();
                 locationField.clear();
@@ -418,6 +430,20 @@ private void showHostWarning(String message) {
                 messageLabel.setText(
                         "Number of people and cost must be numbers."
                 );
+
+            } catch (IllegalArgumentException e) {
+
+                messageLabel.setText(
+                        "Please enter valid event information."
+                );
+
+            } catch (SQLException e) {
+
+                messageLabel.setText(
+                        "Database error. Unable to save event."
+                );
+
+                e.printStackTrace();
             }
         });
 
@@ -427,39 +453,33 @@ private void showHostWarning(String message) {
         );
 
         // PAGE LAYOUT
-        VBox layout =
-                new VBox(
-                        8,
-                        titleLabel,
-                        subtitleLabel,
-                        eventNameLabel,
-                        eventNameField,
-                        descriptionLabel,
-                        descriptionArea,
-                        locationLabel,
-                        locationRow,
-                        dateLabel,
-                        datePicker,
-                        timeLabel,
-                        timeField,
-                        capacityLabel,
-                        capacityField,
-                        priceLabel,
-                        priceField,
-                        createButton,
-                        messageLabel,
-                        backButton
-                );
+        VBox layout = new VBox(
+                8,
+                titleLabel,
+                subtitleLabel,
+                eventNameLabel,
+                eventNameField,
+                descriptionLabel,
+                descriptionArea,
+                locationLabel,
+                locationRow,
+                dateLabel,
+                datePicker,
+                timeLabel,
+                timeField,
+                capacityLabel,
+                capacityField,
+                priceLabel,
+                priceField,
+                createButton,
+                messageLabel,
+                backButton
+        );
 
         layout.setAlignment(Pos.CENTER);
         layout.setPadding(new Insets(25));
 
-        Scene scene =
-                new Scene(
-                        layout,
-                        900,
-                        700
-                );
+        Scene scene = new Scene(layout, 900, 700);
 
         App.applyStylesheet(scene);
         stage.setScene(scene);

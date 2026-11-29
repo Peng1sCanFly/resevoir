@@ -5,6 +5,7 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.sql.ResultSet;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.Files;
@@ -45,8 +46,10 @@ public class DatabaseConnection {
         }
     }
 
-    private static void initializeDatabase(Connection connection)
+    private static synchronized void initializeDatabase(Connection connection)
             throws SQLException {
+
+        connection.setAutoCommit(false);
 
         try (Statement stmt = connection.createStatement()) {
             // Create accounts table.
@@ -62,9 +65,48 @@ public class DatabaseConnection {
                             + "created_at TEXT DEFAULT CURRENT_TIMESTAMP"
                             + ")");
 
+            // Create hosted events table.
+            stmt.execute(
+                    "CREATE TABLE IF NOT EXISTS events ("
+                    + "event_id INTEGER PRIMARY KEY AUTOINCREMENT, "
+                    + "host_account_id INTEGER NOT NULL, "
+                    + "event_name TEXT NOT NULL, "
+                    + "description TEXT, "
+                    + "location TEXT NOT NULL, "
+                    + "event_date TEXT NOT NULL, "
+                    + "event_time TEXT NOT NULL, "
+                    + "end_time TEXT, "
+                    + "capacity INTEGER NOT NULL CHECK (capacity > 0), "
+                    + "price_per_ticket NUMERIC NOT NULL DEFAULT 0 "
+                    + "CHECK (price_per_ticket >= 0), "
+                    + "created_at TEXT DEFAULT CURRENT_TIMESTAMP, "
+                    + "FOREIGN KEY (host_account_id) "
+                    + "REFERENCES accounts(account_id)"
+                    + ")"
+            );
+
             // Create reservations table.
             stmt.execute(
                     "CREATE TABLE IF NOT EXISTS reservations ("
+                    + "reservation_id INTEGER PRIMARY KEY AUTOINCREMENT, "
+                    + "account_id INTEGER NOT NULL, "
+                    + "event_name TEXT NOT NULL, "
+                    + "location TEXT NOT NULL, "
+                    + "event_date TEXT NOT NULL, "
+                    + "event_time TEXT NOT NULL, "
+                    + "end_time TEXT, "
+                    + "number_of_tickets INTEGER NOT NULL, "
+                    + "price_per_ticket NUMERIC NOT NULL, "
+                    + "total_cost NUMERIC NOT NULL, "
+                    + "section TEXT NOT NULL DEFAULT '', "
+                    + "created_at TEXT DEFAULT CURRENT_TIMESTAMP, "
+                    + "event_id INTEGER REFERENCES events(event_id), "
+                    + "FOREIGN KEY (account_id) "
+                    + "REFERENCES accounts(account_id) ON DELETE CASCADE, "
+                    + "UNIQUE (account_id, event_name, location, "
+                    + "event_date, event_time, section)"
+                    + ")"
+            );
                             + "reservation_id INTEGER PRIMARY KEY AUTOINCREMENT, "
                             + "account_id INTEGER NOT NULL, "
                             + "event_name TEXT NOT NULL, "
@@ -83,9 +125,79 @@ public class DatabaseConnection {
                             + "event_date, event_time, section)"
                             + ")");
 
+            // Upgrade existing databases without deleting data.
+            if (!hasEventIdColumn(connection)) {
+                stmt.execute(
+                        "ALTER TABLE reservations "
+                        + "ADD COLUMN event_id INTEGER "
+                        + "REFERENCES events(event_id)"
+                );
+            }
+
             // Create payment methods table.
             stmt.execute(
                     "CREATE TABLE IF NOT EXISTS payment_methods ("
+                    + "payment_id INTEGER PRIMARY KEY AUTOINCREMENT, "
+                    + "account_id INTEGER NOT NULL, "
+                    + "cardholder_name TEXT NOT NULL, "
+                    + "card_type TEXT NOT NULL, "
+                    + "last_four TEXT NOT NULL, "
+                    + "expiration_month INTEGER NOT NULL, "
+                    + "expiration_year INTEGER NOT NULL, "
+                    + "payment_token TEXT NOT NULL UNIQUE, "
+                    + "billing_address TEXT, "
+                    + "FOREIGN KEY (account_id) "
+                    + "REFERENCES accounts(account_id) ON DELETE CASCADE"
+                    + ")"
+            );
+
+            // Improve personal hosted event queries.
+            stmt.execute(
+                    "CREATE INDEX IF NOT EXISTS idx_events_host "
+                    + "ON events(host_account_id)"
+            );
+
+            // Improve personal registered event queries.
+            stmt.execute(
+                    "CREATE INDEX IF NOT EXISTS idx_reservations_account "
+                    + "ON reservations(account_id)"
+            );
+
+            // Improve reservation-to-event queries.
+            stmt.execute(
+                    "CREATE INDEX IF NOT EXISTS idx_reservations_event "
+                    + "ON reservations(event_id)"
+            );
+
+            // Improve event date and time sorting.
+            stmt.execute(
+                    "CREATE INDEX IF NOT EXISTS idx_events_date_time "
+                    + "ON events(event_date, event_time)"
+            );
+
+            connection.commit();
+
+        } catch (SQLException e) {
+            connection.rollback();
+            throw e;
+        }
+
+        connection.setAutoCommit(true);
+    }
+
+    // Check whether the existing reservations table has event_id.
+    private static boolean hasEventIdColumn(Connection connection)
+            throws SQLException {
+
+        try (Statement stmt = connection.createStatement();
+             ResultSet rs = stmt.executeQuery(
+                     "PRAGMA table_info(reservations)")) {
+
+            while (rs.next()) {
+                if ("event_id".equalsIgnoreCase(rs.getString("name"))) {
+                    return true;
+                }
+            }
                             + "payment_id INTEGER PRIMARY KEY AUTOINCREMENT, "
                             + "account_id INTEGER NOT NULL, "
                             + "cardholder_name TEXT NOT NULL, "
@@ -100,6 +212,8 @@ public class DatabaseConnection {
                             + "REFERENCES accounts(account_id) ON DELETE CASCADE"
                             + ")");
         }
+
+        return false;
     }
 
     public static void main(String[] args) {
@@ -114,6 +228,10 @@ public class DatabaseConnection {
 
             System.out.println(
                     "All database tables initialized successfully!");
+
+            System.out.println(
+                    "Hosted events and reservation integration initialized!"
+            );
 
         } catch (SQLException e) {
 
